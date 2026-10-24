@@ -1,0 +1,8 @@
+python-docx
+pydantic
+docxcompose
+latex2mathml
+mathml2omml
+pandas
+openpyxl
+lxml

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+~$*.docx
+*.tmp.docx
+output/*.docx
+.devin/config.local.json
+.tools/

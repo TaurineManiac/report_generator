@@ -1,0 +1,462 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bsuir.local/schemas/content-schema.json",
+  "title": "ContentSchema",
+  "description": "Схема промежуточного content.json для генерации отчёта по СТП БГУИР 01-2024",
+  "type": "object",
+  "required": [
+    "meta",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "author",
+        "group",
+        "speciality",
+        "year",
+        "doc_type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Тема работы"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ФИО студента"
+        },
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Номер группы"
+        },
+        "speciality": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Код специальности"
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 2000,
+          "maximum": 2100
+        },
+        "doc_type": {
+          "type": "string",
+          "enum": [
+            "ДП",
+            "ДР",
+            "КП",
+            "курсовая",
+            "лабораторная",
+            "реферат"
+          ],
+          "description": "Тип документа"
+        },
+        "department": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Кафедра (опционально)"
+        },
+        "supervisor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Руководитель (опционально)"
+        },
+        "work_number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Номер работы (опционально, для лабораторных)"
+        },
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Номер варианта (опционально)"
+        },
+        "discipline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Название дисциплины (опционально)"
+        },
+        "faculty": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": "инженерно-экономический",
+          "description": "Факультет на титуле; пустая строка – строка не выводится"
+        },
+        "designation": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Обозначение ПЗ на титуле КП, например «БГУИР КП 6-05-0611-01 0XX ПЗ»"
+        },
+        "task_page": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Путь (от папки content.json) к готовому бланку задания .docx; вставляется отдельной секцией со своими полями"
+        }
+      }
+    },
+    "abstract": {
+      "type": "string",
+      "default": "",
+      "description": "Реферат по ГОСТ 7.9-95; строки через \n – отдельные абзацы (для лабораторной не выводится)"
+    },
+    "glossary": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Перечень условных обозначений, символов и терминов (строки «термин – определение»)"
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/section"
+      }
+    },
+    "conclusion": {
+      "type": "string",
+      "default": "",
+      "description": "Заключение (для лабораторной — «ВЫВОД»)"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/source"
+      }
+    },
+    "appendices": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/appendix"
+      },
+      "default": []
+    }
+  },
+  "definitions": {
+    "section": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]+$",
+          "description": "Номер раздела (1, 2, 3); для лабораторной — null/отсутствует"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Заголовок ПРОПИСНЫМИ"
+        },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Листинг кода (моноширинный блок)"
+        },
+        "qa": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/qa"
+          },
+          "default": [],
+          "description": "Контрольные вопросы и ответы"
+        },
+        "formulas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/formula"
+          },
+          "default": []
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/table"
+          },
+          "default": []
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/figure"
+          },
+          "default": []
+        },
+        "subsections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/subsection"
+          },
+          "default": []
+        }
+      }
+    },
+    "qa": {
+      "type": "object",
+      "required": [
+        "q",
+        "a"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Вопрос"
+        },
+        "a": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Ответ"
+        }
+      }
+    },
+    "subsection": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]+\\.[0-9]+$",
+          "description": "Номер вида 1.1; для лабораторной — null"
+        },
+        "title": {
+          "type": "string",
+          "description": "Пустая строка (только в лабораторной) – продолжение предыдущего пункта без заголовка"
+        },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Листинг кода"
+        },
+        "qa": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/qa"
+          },
+          "default": []
+        },
+        "formulas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/formula"
+          },
+          "default": []
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/table"
+          },
+          "default": []
+        },
+        "figures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/figure"
+          },
+          "default": []
+        }
+      }
+    },
+    "formula": {
+      "type": "object",
+      "required": [
+        "latex",
+        "number",
+        "decoding"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "latex": {
+          "type": "string",
+          "minLength": 1
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$",
+          "description": "Номер формулы вида (1.1)"
+        },
+        "decoding": {
+          "type": "string",
+          "description": "Расшифровка после «где»"
+        }
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": [
+        "number",
+        "title",
+        "columns",
+        "rows"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number",
+                "null"
+              ]
+            }
+          },
+          "minItems": 1
+        },
+        "note": {
+          "type": "string",
+          "description": "Примечание под таблицей"
+        }
+      }
+    },
+    "figure": {
+      "type": "object",
+      "required": [
+        "path",
+        "number",
+        "caption"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Путь относительно intermediate/, напр. assets/fig_1_1.png"
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+$"
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Библиографическое описание по ГОСТ 7.1-2003"
+        }
+      }
+    },
+    "appendix": {
+      "type": "object",
+      "required": [
+        "letter",
+        "type",
+        "title",
+        "content"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "letter": {
+          "type": "string",
+          "pattern": "^[А-Я]$",
+          "description": "Буква приложения: А, Б, В…"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "обязательное",
+            "справочное",
+            "рекомендуемое"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "description": "Текст или путь к файлу"
+        }
+      }
+    }
+  }
+}
