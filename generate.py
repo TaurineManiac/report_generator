@@ -284,7 +284,7 @@ def _column_widths(table):
             "" if r[i] is None else str(r[i]) for r in table.rows if i < len(r)]
         longest_word = max((len(w) for t in texts for w in t.split()), default=1)
         longest_head = max((len(w) for w in str(table.columns[i]).split()), default=1)
-        mins.append(Mm(max(longest_word, longest_head * 1.15) * 2.6 + 3))  # головка полужирная
+        mins.append(Mm(max(longest_word, longest_head * 1.15) * 2.8 + 3))  # головка полужирная
         avgs.append(sum(len(t) for t in texts) / len(texts) + 1)
     if sum(mins) >= TEXT_WIDTH:
         return [int(TEXT_WIDTH * m / sum(mins)) for m in mins]
@@ -341,16 +341,6 @@ def add_table(doc, table):
         add_paragraph(doc, f"Примечание – {table.note}", indent=True)
 
 
-def _has_light_border(img_path, threshold=225):
-    """Фон по краям изображения белый или близкий к белому."""
-    from PIL import Image
-    img = Image.open(img_path).convert("L")
-    w, h = img.size
-    edge = [img.getpixel((x, y)) for x in range(0, w, max(1, w // 50)) for y in (0, h - 1)]
-    edge += [img.getpixel((x, y)) for y in range(0, h, max(1, h // 50)) for x in (0, w - 1)]
-    return sum(edge) / len(edge) >= threshold
-
-
 def _add_picture_outline(shape):
     """Чёрная рамка 0,75 pt вокруг рисунка: при печати видна граница."""
     sp_pr = shape._inline.graphic.graphicData.pic.spPr
@@ -381,14 +371,19 @@ def add_figure(doc, figure, base_dir):
     add_paragraph(doc, "", indent=False)
     p = doc.add_paragraph()
     _format_paragraph(p, indent=False, align=WD_ALIGN_PARAGRAPH.CENTER)
+    # рисунок и подпись не разрываются на границе страницы: иначе
+    # подпись остаётся «каплей» в начале следующего листа
+    p.paragraph_format.keep_with_next = True
     run = p.add_run()
     shape = run.add_picture(str(img_path))
     if shape.width > TEXT_WIDTH:
         shape.height = int(shape.height * TEXT_WIDTH / shape.width)
         shape.width = TEXT_WIDTH
-    if _has_light_border(img_path):
-        _add_picture_outline(shape)
-    add_paragraph(doc, "", indent=False)
+    # рамку рисует Word по границе картинки: замкнутый контур гарантирован
+    # даже когда врезанная в PNG рамка попадает на крайние пиксели и
+    # подрезается при рендере (как было с нижней гранью рис. 5.2)
+    _add_picture_outline(shape)
+    add_paragraph(doc, "", indent=False).paragraph_format.keep_with_next = True
     add_paragraph(doc, f"Рисунок {figure.number} – {figure.caption}".rstrip("."),
                   indent=False, align=WD_ALIGN_PARAGRAPH.CENTER)
     add_paragraph(doc, "", indent=False)
@@ -535,6 +530,38 @@ def _substitute_tokens(doc, meta):
             for token, value in mapping.items():
                 if token in r.text:
                     r.text = r.text.replace(token, value)
+
+
+_CITY_LINE = re.compile(r"^\s*Минск\s+\d{4}\s*$")
+
+
+def _pin_city_line(doc):
+    """«Минск YYYY» – последняя строка титульного листа. Привязывается
+    к нижнему краю текстовой области кадром (w:framePr): позиция не
+    зависит от числа строк темы и подписей выше."""
+    for p in doc.paragraphs:
+        if _CITY_LINE.match(p.text):
+            p_pr = p._p.get_or_add_pPr()
+            frame = parse_xml(
+                '<w:framePr xmlns:w="http://schemas.openxmlformats.org/'
+                'wordprocessingml/2006/main" '
+                f'w:w="{int(Mm(165).twips)}" w:h="0" w:hRule="auto" '
+                'w:wrap="none" w:hSpace="0" w:vSpace="0" '
+                'w:hAnchor="margin" w:vAnchor="margin" '
+                'w:xAlign="center" w:yAlign="bottom"/>')
+            # порядок pPr: framePr – после pageBreakBefore, до spacing/ind/jc
+            anchor = None
+            for child in p_pr:
+                if child.tag.split("}")[1] in (
+                        "pStyle", "keepNext", "keepLines", "pageBreakBefore"):
+                    anchor = child
+                else:
+                    break
+            if anchor is not None:
+                anchor.addnext(frame)
+            else:
+                p_pr.insert(0, frame)
+            return
 
 
 def _apply_page_setup(section):
@@ -831,6 +858,7 @@ def build(content, out_path, base_dir):
         composer.append(Document(tmp2))
         final = composer.doc
         _substitute_tokens(final, content.meta)
+        _pin_city_line(final)
         for sec in final.sections:
             _apply_page_setup(sec)
         final.save(out_path)
@@ -886,6 +914,7 @@ def build(content, out_path, base_dir):
     composer.append(Document(tmp2))
     final = composer.doc
     _substitute_tokens(final, content.meta)
+    _pin_city_line(final)
 
     # п. 2.2.8: титул/реферат/задание входят в нумерацию, но без номера;
     # разрыв секции вставляем перед СОДЕРЖАНИЕМ, номера — во второй секции
@@ -907,6 +936,37 @@ def build(content, out_path, base_dir):
     final.save(out_path)
     tmp1.unlink(missing_ok=True)
     tmp2.unlink(missing_ok=True)
+
+
+def _check_figure_boundaries(content):
+    """Раздел/подраздел не должен начинаться и заканчиваться рисунком:
+    подпись «Рисунок N – …» текстом не считается, после рисунка нужен
+    абзац текста. Проверяется по логическим подразделам (нумерованный
+    + его безымянные продолжения). Возвращает список нарушений."""
+    def _starts_with_fig(u):
+        return bool(u.figures) and not (u.paragraphs or u.formulas or u.tables)
+
+    def _ends_with_fig(u):
+        return bool(u.figures) and not (u.code or u.qa)
+
+    issues = []
+    for sec in content.sections:
+        sname = sec.number or f"«{sec.title[:40]}»"
+        if _starts_with_fig(sec):
+            issues.append(f"раздел {sname}: начинается рисунком")
+        label = f"раздел {sname} (вводная часть)"
+        prev = sec
+        for u in sec.subsections:
+            if u.number or u.title:
+                if _ends_with_fig(prev):
+                    issues.append(f"{label}: заканчивается рисунком")
+                label = f"подраздел {(u.number + ' ') if u.number else ''}{u.title}".strip()
+                if _starts_with_fig(u):
+                    issues.append(f"{label}: начинается рисунком")
+            prev = u
+        if _ends_with_fig(prev):
+            issues.append(f"{label}: заканчивается рисунком")
+    return issues
 
 
 def word_postprocess(out_path):
@@ -955,6 +1015,9 @@ def main():
     found = sorted({ch for ch in json.dumps(raw, ensure_ascii=False) if ch in NON_KEYBOARD})
     if found:
         print("предупреждение: в тексте есть символы не с клавиатуры: " + " ".join(found))
+
+    for issue in _check_figure_boundaries(content):
+        print("предупреждение:", issue)
 
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
