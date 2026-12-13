@@ -22,6 +22,7 @@ triggers:
 3. Извлеки данные из `input/02_data/` (xlsx, csv, json) — это результаты экспериментов.
 4. Прочитай `input/04_text/` — подтяни черновики и заметки.
 5. Скопируй изображения из `input/03_images/` в `intermediate/assets/`, переименуй осмысленно (`fig_1_1.png`, `fig_2_3.png`).
+   Если в `input/` или `intermediate/` есть `*idef0*.json`, не рисуй IDEF0 вручную: проверь спецификацию и выгрузи PNG через `scripts/idef0_export.py` (см. скилл `/idef0-export`).
 6. Если есть `input/05_sources/` — оформи список литературы по ГОСТ 7.1-2003.
 7. Сформируй `intermediate/content.json` по схеме из `templates/content-schema.json`.
 8. Валидируй JSON через pydantic — если чего-то не хватает, сообщи об ошибке и НЕ выдумывай данные.

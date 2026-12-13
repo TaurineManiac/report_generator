@@ -1,0 +1,563 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Генератор IDEF0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: шапка, вкладки по уровням, рабочий лист слева направо; чертёж всегда на белом листе */
+:root{
+  --bg:#f3f4f7; --panel:#ffffff; --fg:#1b2230; --muted:#5d6678; --line:#d6dae3;
+  --accent:#1f4e93; --accent-fg:#ffffff; --warn:#8a5a00; --err:#b3261e;
+  --f-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#13161c; --panel:#1b1f27; --fg:#e6e9f0; --muted:#98a1b3; --line:#2f3644;
+    --accent:#8fb6ee; --accent-fg:#0f1a2c; --warn:#e2b45a; --err:#ff8a80; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#13161c; --panel:#1b1f27; --fg:#e6e9f0; --muted:#98a1b3; --line:#2f3644;
+  --accent:#8fb6ee; --accent-fg:#0f1a2c; --warn:#e2b45a; --err:#ff8a80; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--f-ui);margin:0;
+  padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:20px;margin:0;font-weight:600;letter-spacing:-.005em}
+.sub{color:var(--muted);margin:2px 0 0;max-width:80ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tab{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.tab small{color:var(--muted);margin-left:6px}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tab[aria-selected="true"] small{color:inherit;opacity:.8}
+.tab:focus-visible,.btn:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;color:var(--muted)}
+.bar label{display:flex;gap:6px;align-items:center}
+.btn{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:4px;padding:8px;overflow-x:auto}
+.sheet>svg{display:block;width:100%;height:auto;min-width:640px}
+.paper{margin:0 auto;max-width:620px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:#fff}
+.paper>svg{display:block;width:100%;height:auto}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 14px;color:var(--muted)}
+.note b{color:var(--fg);font-weight:600}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:980px){.grid.two{grid-template-columns:minmax(0,1fr) 300px}}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.side h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.side ul{margin:0;padding-left:18px}
+.side li{margin:2px 0}
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+td.code{font-family:var(--f-mono);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+h2{font-size:15px;margin:10px 0 6px;font-weight:600}
+textarea{width:100%;min-height:520px;font:12.5px/1.45 var(--f-mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical;tab-size:2}
+.err{color:var(--err);font-family:var(--f-mono);font-size:12.5px;min-height:1.4em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toast{color:var(--muted)}
+@media print{
+  body{background:#fff;padding:0}
+  body *{visibility:hidden}
+  #posterPaper,#posterPaper *{visibility:visible}
+  #posterPaper{position:fixed;left:0;top:0;width:210mm;height:297mm;max-width:none;box-shadow:none;margin:0}
+  @page{size:A4 portrait;margin:0}
+}
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <h1>Генератор IDEF0</h1>
+    <p class="sub">Редактор IDEF0-моделей для отчётов по СТП БГУИР. Каждый уровень декомпозиции строится из одной JSON-спецификации: после правки на вкладке «Спецификация» пересчитываются чертежи, таблица ICOM и лист А4. В исходных данных – пример модели мониторинга Node.js.</p>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Уровни и материалы"></nav>
+  <div id="view"></div>
+</div>
+
+<script>
+/* ============================ СПЕЦИФИКАЦИЯ ============================
+   role:  I вход · C управление · M механизм · O выход (определяется по from/to)
+   from/to: "@" — граница диаграммы; массив — ветвление или слияние стрелки
+   label — короткая подпись на чертеже, full — полное название для таблицы ICOM
+   ldx/ldy — необязательный сдвиг подписи в единицах чертежа                     */
+const DEFAULT_SPEC = {
+  meta: {
+    name: "Мониторинг производительности серверной части Node.js",
+    doc: "IDEF0-модель процессов предметной области",
+    designation: "ГУИР.ХХХХХХ.001",
+    lit: "Т",
+    org: "ЭИ, гр. 123456",
+    razrab: "Иванов И.И.",
+    prov: "Петрова А.А.",
+    sheet: "",
+    sheets: "1",
+    posterDiagrams: ["A-0", "A0"]
+  },
+  diagrams: [
+    {
+      id: "A-0", node: "A0", optional: false,
+      title: "Контекстная диаграмма A-0",
+      boxes: [{ id: "A0", label: "Осуществлять мониторинг производительности серверной части на Node.js и анализ времени отклика API" }],
+      arrows: [
+        { code: "I1", role: "I", from: "@", to: "A0", label: "Запросы на управление и настройку", full: "Запросы на управление пользователями, сервисами и настройку мониторинга" },
+        { code: "I2", role: "I", from: "@", to: "A0", label: "HTTP-запросы и ответы сервисов", full: "HTTP-запросы и ответы наблюдаемых сервисов" },
+        { code: "I3", role: "I", from: "@", to: "A0", label: "Метрики Node.js (CPU, память, event loop lag)", full: "Метрики среды выполнения Node.js (CPU, память, event loop lag)" },
+        { code: "I4", role: "I", from: "@", to: "A0", label: "Запросы на просмотр и отчёты", full: "Запросы на просмотр показателей и формирование отчётов" },
+        { code: "C1", role: "C", from: "@", to: "A0", label: "Политика доступа по ролям", full: "Политика разграничения доступа (роли и права)" },
+        { code: "C2", role: "C", from: "@", to: "A0", label: "Регламент и целевые показатели (SLO)", full: "Регламент эксплуатации и целевые показатели времени отклика" },
+        { code: "C3", role: "C", from: "@", to: "A0", label: "Методика расчёта показателей", full: "Методика расчёта показателей (avg, p50, p95, p99, RPS, error rate)" },
+        { code: "C4", role: "C", from: "@", to: "A0", label: "Требования законодательства и ИБ", full: "Требования законодательства и информационной безопасности" },
+        { code: "M1", role: "M", from: "@", to: "A0", label: "Администратор", full: "Администратор" },
+        { code: "M2", role: "M", from: "@", to: "A0", label: "Аналитик/DevOps", full: "Аналитик/DevOps" },
+        { code: "M3", role: "M", from: "@", to: "A0", label: "Наблюдатель", full: "Наблюдатель" },
+        { code: "M4", role: "M", from: "@", to: "A0", label: "Веб-приложение мониторинга", full: "Веб-приложение мониторинга (Express, React, модуль сбора метрик, служба уведомлений)" },
+        { code: "M5", role: "M", from: "@", to: "A0", label: "СУБД PostgreSQL", full: "СУБД PostgreSQL" },
+        { code: "O1", from: "A0", to: "@", label: "Дашборды показателей производительности", full: "Дашборды показателей производительности" },
+        { code: "O2", from: "A0", to: "@", label: "Отчёты о производительности", full: "Отчёты о производительности" },
+        { code: "O3", from: "A0", to: "@", label: "Уведомления о нарушении порогов", full: "Уведомления о нарушении порогов" },
+        { code: "O4", from: "A0", to: "@", label: "Записи аудита", full: "Записи аудита" }
+      ]
+    },
+    {
+      id: "A0", node: "A0", optional: false,
+      title: "Декомпозиция A0",
+      boxes: [
+        { id: "A1", label: "Управлять пользователями, ролями и сервисами" },
+        { id: "A2", label: "Настроить мониторинг, пороги и правила алертинга" },
+        { id: "A3", label: "Собрать и сохранить метрики" },
+        { id: "A4", label: "Рассчитать показатели и выявить нарушения порогов" },
+        { id: "A5", label: "Сформировать дашборды и отчёты" }
+      ],
+      arrows: [
+        { code: "I1", role: "I", from: "@", to: ["A1", "A2"], label: "Запросы на управление и настройку", full: "Запросы на управление пользователями, сервисами и настройку мониторинга" },
+        { code: "I2", role: "I", from: "@", to: "A3", label: "HTTP-запросы и ответы", full: "HTTP-запросы и ответы наблюдаемых сервисов" },
+        { code: "I3", role: "I", from: "@", to: "A3", lbelow: true, label: "Метрики Node.js", full: "Метрики среды выполнения Node.js (CPU, память, event loop lag)" },
+        { code: "I4", role: "I", from: "@", to: "A5", label: "Запросы на просмотр и отчёты", full: "Запросы на просмотр показателей и формирование отчётов" },
+        { code: "C1", role: "C", from: "@", to: ["A1", "A2", "A5"], label: "Политика доступа по ролям", full: "Политика разграничения доступа (роли и права)" },
+        { code: "C4", role: "C", from: "@", to: "A1", label: "Требования законодательства и ИБ", full: "Требования законодательства и информационной безопасности" },
+        { code: "C2", role: "C", from: "@", to: "A2", label: "Регламент и целевые показатели (SLO)", full: "Регламент эксплуатации и целевые показатели времени отклика" },
+        { code: "C3", role: "C", from: "@", to: "A4", label: "Методика расчёта показателей", full: "Методика расчёта показателей (avg, p50, p95, p99, RPS, error rate)" },
+        { code: "M1", role: "M", from: "@", to: "A1", label: "Администратор", full: "Администратор" },
+        { code: "M2", role: "M", from: "@", to: ["A2", "A5"], label: "Аналитик/DevOps", full: "Аналитик/DevOps" },
+        { code: "M3", role: "M", from: "@", to: "A5", label: "Наблюдатель", full: "Наблюдатель" },
+        { code: "M4", role: "M", from: "@", to: ["A1", "A2", "A3", "A4", "A5"], label: "Веб-приложение мониторинга", full: "Веб-приложение мониторинга (Express, React, модуль сбора метрик, служба уведомлений)" },
+        { code: "M5", role: "M", from: "@", to: ["A1", "A2", "A3", "A4", "A5"], label: "СУБД PostgreSQL", full: "СУБД PostgreSQL" },
+        { code: "F1", role: "I", from: "A1", to: "A2", lside: "l", lw: 62, label: "Реестр сервисов", full: "Реестр мониторируемых сервисов" },
+        { code: "F2", role: "C", from: "A1", to: "A5", ldx: 272, lw: 100, label: "Учётные записи и роли", full: "Учётные записи и роли" },
+        { code: "F3", role: "C", from: "A2", to: "A3", ldx: 105, ldy: 38, label: "Конфигурация сбора", full: "Конфигурация сбора метрик (endpoints, параметры)" },
+        { code: "F4", role: "C", from: "A2", to: "A4", label: "Пороги и правила алертинга", full: "Пороги и правила алертинга" },
+        { code: "F5", role: "I", from: "A3", to: "A4", label: "Сохранённые метрики", full: "Сохранённые метрики (MetricSample)" },
+        { code: "F6", role: "I", from: "A4", to: "A5", label: "Агрегированные показатели", full: "Агрегированные показатели (avg, p50, p95, p99, RPS, error rate)" },
+        { code: "F7", role: "I", from: "A4", to: "A5", lside: "l", lw: 170, ldy: 40, label: "Алерты и инциденты", full: "Алерты и инциденты" },
+        { code: "O1", from: "A5", to: "@", label: "Дашборды", full: "Дашборды показателей производительности" },
+        { code: "O2", from: "A5", to: "@", label: "Отчёты", full: "Отчёты о производительности" },
+        { code: "O3", from: "A4", to: "@", label: "Уведомления о нарушении порогов", full: "Уведомления о нарушении порогов" },
+        { code: "O4", from: ["A1", "A2"], to: "@", label: "Записи аудита", full: "Записи аудита" }
+      ]
+    },
+    {
+      id: "A4", node: "A4", optional: true,
+      title: "Декомпозиция A4 (дополнительно)",
+      boxes: [
+        { id: "A41", label: "Рассчитать агрегированные показатели" },
+        { id: "A42", label: "Проверить правила алертинга" },
+        { id: "A43", label: "Зарегистрировать алерт и инцидент" },
+        { id: "A44", label: "Отправить уведомление" }
+      ],
+      arrows: [
+        { code: "F5", role: "I", from: "@", to: "A41", label: "Сохранённые метрики", full: "Сохранённые метрики (MetricSample)" },
+        { code: "F4", role: "C", from: "@", to: ["A42", "A43", "A44"], label: "Пороги и правила алертинга", full: "Пороги и правила алертинга" },
+        { code: "C3", role: "C", from: "@", to: "A41", label: "Методика расчёта показателей", full: "Методика расчёта показателей (avg, p50, p95, p99, RPS, error rate)" },
+        { code: "M4", role: "M", from: "@", to: ["A41", "A42", "A43", "A44"], label: "Веб-приложение мониторинга", full: "Веб-приложение мониторинга (Express, React, модуль сбора метрик, служба уведомлений)" },
+        { code: "M5", role: "M", from: "@", to: ["A41", "A42", "A43"], label: "СУБД PostgreSQL", full: "СУБД PostgreSQL" },
+        { code: "G1", role: "I", from: "A41", to: "A42", label: "Рассчитанные показатели", full: "Рассчитанные показатели" },
+        { code: "G2", role: "I", from: "A42", to: "A43", label: "Нарушение порога", full: "Результат проверки: нарушение порога" },
+        { code: "G3", role: "I", from: "A43", to: "A44", label: "Данные алерта", full: "Данные зарегистрированного алерта" },
+        { code: "F6", from: "A41", to: "@", label: "Агрегированные показатели", full: "Агрегированные показатели (avg, p50, p95, p99, RPS, error rate)" },
+        { code: "F7", from: "A43", to: "@", label: "Алерты и инциденты", full: "Алерты и инциденты" },
+        { code: "O3", from: "A44", to: "@", label: "Уведомления о нарушении порогов", full: "Уведомления о нарушении порогов" }
+      ]
+    }
+  ]
+};
+
+/* ============================ ОТРИСОВКА ============================ */
+const W = 1000, LM = 112, RM = 112;
+const FONT = window.IDEF0_FONT || "Arial, Helvetica, sans-serif";
+const meas = document.createElement('canvas').getContext('2d');
+const tw = (s, fs) => { meas.font = fs + 'px ' + FONT; return meas.measureText(s).width; };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function wrap(text, maxW, fs) {
+  const words = String(text).split(/\s+/).filter(Boolean), lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (!cur || tw(t, fs) <= maxW) cur = t; else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+
+const STYLE = `.idf-ar{fill:none;stroke:#000;stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+.idf-ah{stroke-linecap:butt}
+.idf-bx{fill:#fff;stroke:#000;stroke-width:2.2}
+.idf-lb{font-family:${FONT};fill:#000;paint-order:stroke;stroke:#fff;stroke-width:4;stroke-linejoin:round}
+.idf-bt{font-family:${FONT};fill:#000}
+.idf-id{font-family:${FONT};fill:#000;font-style:italic}`;
+
+function build(d, o) {
+  o = o || {};
+  const uid = o.uid || 'd0', fs = o.fs || 14, LH = fs * 1.15, showCodes = !!o.codes;
+  const lab = a => (showCodes ? a.code + ': ' : '') + a.label;
+  const ids = d.boxes.map(b => b.id), n = ids.length, single = n === 1;
+  const STUB = 26, stubM = !!o.stubs;
+  const idx = id => ids.indexOf(id);
+  const arrows = d.arrows.map((a, i) => {
+    const from = [].concat(a.from), to = [].concat(a.to);
+    const kind = from.includes('@') ? 'in' : to.includes('@') ? 'out' : 'int';
+    return Object.assign({}, a, { i, from, to, kind, role: kind === 'out' ? 'O' : a.role });
+  });
+  const topAr = arrows.filter(a => a.kind === 'in' && a.role === 'C');
+  const botAr = arrows.filter(a => a.kind === 'in' && a.role === 'M');
+  const byFirst = (a, b) => idx(a.to[0]) - idx(b.to[0]) || a.i - b.i;
+  topAr.sort(byFirst); botAr.sort((a, b) => a.i - b.i);
+  const nTop = topAr.length, nBot = botAr.length;
+  const stepT = (W - LM - 16) / Math.max(nTop, 1), stepB = (W - LM - 16) / Math.max(nBot, 1);
+  topAr.forEach((a, k) => { a.lane = LM + 6 + k * stepT; a.k = k; });
+  botAr.forEach((a, k) => { a.lane = stubM ? k : LM + 6 + (k + 0.5) * stepB; a.k = k; });
+  const botLines = botAr.map(a => wrap(lab(a), stepB - 12, fs));
+  const botH = Math.max(1, ...botLines.map(l => l.length)) * LH;
+  const T = 58 + 14 * nTop + 10, B = stubM ? STUB + fs + 14 : botH + 12 * nBot + 24;
+  const bw = single ? 400 : Math.min(220, (W - LM - RM - (n - 1) * 46) / n);
+  const bh = single ? 190 : 92, gv = 46;
+  const gapX = single ? 0 : (W - LM - RM - n * bw) / (n - 1);
+  const H = Math.round(T + (single ? bh : (n - 1) * (bh + gv) + bh) + B);
+  const box = {};
+  d.boxes.forEach((b, k) => {
+    box[b.id] = { x: single ? (W - bw) / 2 : LM + k * (bw + gapX), y: T + (single ? 0 : k * (bh + gv)), w: bw, h: bh, label: b.label };
+  });
+
+  // точки подключения по сторонам блоков
+  const sides = {}; ids.forEach(id => sides[id] = { L: [], T: [], R: [], B: [] });
+  arrows.forEach(a => {
+    if (a.kind === 'in') {
+      const s = a.role === 'I' ? 'L' : a.role === 'C' ? 'T' : 'B';
+      a.to.forEach(t => sides[t][s].push({ a, key: s === 'L' ? a.i : a.lane }));
+    } else if (a.kind === 'out') {
+      a.from.forEach(f => sides[f].R.push({ a, key: a.i }));
+    } else {
+      const s = a.from[0];
+      sides[s].R.push({ a, key: 1000 + (n - idx(a.to[0])) * 10 + a.i });
+      a.to.forEach(t => {
+        if (a.role === 'I') sides[t].L.push({ a, key: 1000 + idx(s) * 100 + a.i });
+        else sides[t].T.push({ a, key: box[s].x + box[s].w });
+      });
+    }
+  });
+  const pos = {};
+  ids.forEach(id => ['L', 'T', 'R', 'B'].forEach(s => {
+    const list = sides[id][s].sort((p, q) => p.key - q.key), m = list.length, b = box[id];
+    list.forEach((e, k) => {
+      pos[e.a.i + '|' + id + '|' + s] = (s === 'L' || s === 'R') ? b.y + (k + 1) * b.h / (m + 1) : b.x + (k + 1) * b.w / (m + 1);
+    });
+  }));
+  const P = (a, id, s) => pos[a.i + '|' + id + '|' + s];
+
+  let ar = '', lb = '', bx = '';
+  const poly = (pts, head) => {
+    ar += `<polyline class="idf-ar${head ? ' idf-ah' : ''}" points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"${head ? ` marker-end="url(#ah${uid})"` : ''}/>`;
+  };
+  const label = (lines, x, y, anchor, a, size) => {
+    const f = size || fs, lh = f * 1.15;
+    x += (a && a.ldx) || 0; y += (a && a.ldy) || 0;
+    lb += `<text class="idf-lb" font-size="${f}" text-anchor="${anchor}" x="${x.toFixed(1)}" y="${y.toFixed(1)}">` +
+      lines.map((l, i) => `<tspan x="${x.toFixed(1)}" dy="${i ? lh : 0}">${esc(l)}</tspan>`).join('') + '</text>';
+  };
+  const above = (lines, x, yLine, anchor, a) => label(lines, x, yLine - 5 - (lines.length - 1) * LH, anchor, a);
+
+  arrows.forEach(a => {
+    if (a.kind === 'in' && a.role === 'I') {
+      const t0 = a.to[0], y0 = P(a, t0, 'L'), x0 = box[t0].x;
+      poly([[0, y0], [x0, y0]], true);
+      const bxx = LM * 0.45;
+      a.to.slice(1).forEach(t => { const y = P(a, t, 'L'); poly([[bxx, y0], [bxx, y], [box[t].x, y]], true); });
+      const mw = single ? x0 - 20 : LM - 8;
+      if (a.lbelow) label(wrap(lab(a), mw, fs), 6, y0 + fs + 2, 'start', a); else above(wrap(lab(a), mw, fs), 6, y0, 'start', a);
+    } else if (a.kind === 'in' && a.role === 'C') {
+      const lx = a.lane, busY = T - 10 - 14 * a.k;
+      const xs = a.to.map(t => P(a, t, 'T'));
+      poly([[lx, 0], [lx, busY]], false);
+      const mn = Math.min(lx, ...xs), mx = Math.max(lx, ...xs);
+      if (mx > lx) poly([[lx, busY], [mx, busY]], false);
+      if (mn < lx) poly([[lx, busY], [mn, busY]], false);
+      a.to.forEach((t, j) => poly([[xs[j], busY], [xs[j], box[t].y]], true));
+      label(wrap(lab(a), stepT - 14, fs), lx + 5, 14, 'start', a);
+    } else if (a.kind === 'in' && a.role === 'M' && stubM) {
+      a.to.forEach(t => {
+        const x = P(a, t, 'B'), yb = box[t].y + box[t].h;
+        poly([[x, yb + STUB], [x, yb]], true);
+        label([a.code], x, yb + STUB + fs, 'middle', a);
+      });
+    } else if (a.kind === 'in' && a.role === 'M') {
+      const lx = a.lane, lines = botLines[a.k];
+      const trunk0 = H - lines.length * LH - 6, busY = trunk0 - 10 - 12 * (nBot - 1 - a.k);
+      const xs = a.to.map(t => P(a, t, 'B'));
+      poly([[lx, trunk0], [lx, busY]], false);
+      const mn = Math.min(lx, ...xs), mx = Math.max(lx, ...xs);
+      if (mx > lx) poly([[lx, busY], [mx, busY]], false);
+      if (mn < lx) poly([[lx, busY], [mn, busY]], false);
+      a.to.forEach((t, j) => poly([[xs[j], busY], [xs[j], box[t].y + box[t].h]], true));
+      label(lines, lx, H - 4 - (lines.length - 1) * LH, 'middle', a);
+    } else if (a.kind === 'out') {
+      const f0 = a.from[0], yo = P(a, f0, 'R'), xr = box[f0].x + box[f0].w;
+      poly([[xr, yo], [W - 2, yo]], true);
+      const xm = W - RM * 0.4;
+      a.from.slice(1).forEach(f => { const y = P(a, f, 'R'); poly([[box[f].x + box[f].w, y], [xm, y], [xm, yo]], false); });
+      const x0 = single ? xr + 12 : W - RM + 6;
+      above(wrap(lab(a), W - 8 - x0, fs), x0, yo, 'start', a);
+    } else {
+      const s = a.from[0], t = a.to[0], ys = P(a, s, 'R'), xs = box[s].x + box[s].w;
+      if (a.role === 'C') {
+        const xt = P(a, t, 'T');
+        poly([[xs, ys], [xt, ys], [xt, box[t].y]], true);
+        above(wrap(lab(a), a.lw || Math.max(80, Math.min(170, xt - xs - 8)), fs), xs + 6, ys, 'start', a);
+      } else {
+        const yt = P(a, t, 'L'), xl = box[t].x;
+        const sib = arrows.filter(q => q.kind === 'int' && q.role === 'I' && q.to[0] === t).sort((p, q) => P(p, p.from[0], 'R') - P(q, q.from[0], 'R'));
+        const xc = xl - 12 - 9 * sib.indexOf(a);
+        poly([[xs, ys], [xc, ys], [xc, yt], [xl, yt]], true);
+        if (a.lside === 'l') label(wrap(lab(a), a.lw || 120, fs), xc - 5, box[s].y + box[s].h + 13, 'end', a);
+        else label(wrap(lab(a), a.lw || (box[t].x + box[t].w - xc - 8), fs), xc + 5, box[s].y + box[s].h + 13, 'start', a);
+      }
+    }
+  });
+
+  if (stubM && botAr.length) {
+    const lx0 = LM + 10, ly0 = T + Math.max(0, n - 2) * (bh + gv) + 14;
+    let yy = ly0;
+    botAr.slice().sort((p, q) => String(p.code).localeCompare(String(q.code))).forEach(a => {
+      const ls = wrap(a.code + ' — ' + (a.legend || a.label), 330, fs);
+      label(ls, lx0, yy, 'start', null);
+      yy += ls.length * LH + 3;
+    });
+  }
+  d.boxes.forEach(b => {
+    const r = box[b.id], f = single ? 18 : 13, lh = f * 1.15;
+    bx += `<rect class="idf-bx" x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h}"/>`;
+    const lines = wrap(b.label, r.w - 14, f);
+    const y0 = r.y + r.h / 2 - (lines.length - 1) * lh / 2 + f * 0.33;
+    bx += `<text class="idf-bt" font-size="${f}" text-anchor="middle" x="${(r.x + r.w / 2).toFixed(1)}" y="${y0.toFixed(1)}">` +
+      lines.map((l, i) => `<tspan x="${(r.x + r.w / 2).toFixed(1)}" dy="${i ? lh : 0}">${esc(l)}</tspan>`).join('') + '</text>';
+    bx += `<text class="idf-id" font-size="11" text-anchor="end" x="${(r.x + r.w - 5).toFixed(1)}" y="${(r.y + r.h - 5).toFixed(1)}">${esc(b.id)}</text>`;
+  });
+
+  const defs = `<defs><marker id="ah${uid}" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#000"/></marker></defs>`;
+  return { inner: defs + ar + bx + lb, W, H };
+}
+
+function svgDoc(b) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${b.W} ${b.H}" width="${b.W}" height="${b.H}"><style>${STYLE}</style><rect width="${b.W}" height="${b.H}" fill="#fff"/>${b.inner}</svg>`;
+}
+
+/* ============================ ПЛАКАТ А4 (портрет) ============================ */
+function poster(spec, o) {
+  const m = spec.meta || {}, fs = o.fs;
+  const FX = 20, FY = 5, FW = 185, FH = 287, SH = 55; // рамка: слева 20 мм, остальные 5 мм
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm"><style>${STYLE}
+.pt{font-family:${FONT};fill:#000}.pl{stroke:#000;stroke-width:.25;fill:none}.pk{stroke:#000;stroke-width:.7;fill:none}</style>
+<rect width="210" height="297" fill="#fff"/><rect class="pk" x="${FX}" y="${FY}" width="${FW}" height="${FH}"/>`;
+  const ds = (m.posterDiagrams || ['A-0', 'A0']).map(id => spec.diagrams.find(d => d.id === id)).filter(Boolean);
+  const built = ds.map((d, k) => ({ d, b: build(d, { uid: 'p' + k, fs, codes: o.codes }) }));
+  const titleH = 6, area = FH - SH - 2;
+  const sum = built.reduce((q, x) => q + x.b.H, 0);
+  const sc = Math.min(FW / W, (area - built.length * titleH - (built.length + 1) * 1.5) / sum);
+  let y = FY + 1.5;
+  built.forEach(({ d, b }) => {
+    const w = W * sc, h = b.H * sc;
+    s += `<text class="pt" x="${FX + 2}" y="${(y + 4).toFixed(2)}" font-size="3.6" font-weight="bold">${esc(d.title.replace(' (дополнительно)', ''))}</text>`;
+    y += titleH;
+    s += `<svg x="${(FX + (FW - w) / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="0 0 ${W} ${b.H}">${b.inner}</svg>`;
+    s += `<rect class="pl" x="${(FX + (FW - w) / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"/>`;
+    y += h + 1.5;
+  });
+  // основная надпись 185×55 мм для чертежей и схем, первый лист (вариант «а» рис. 3.1.2 СТП)
+  const sx = FX, sy = FY + FH - SH;
+  const L = (x1, y1, x2, y2, c) => `<line class="${c || 'pl'}" x1="${sx + x1}" y1="${sy + y1}" x2="${sx + x2}" y2="${sy + y2}"/>`;
+  const T = (t, x, y, f, a, bold) => `<text class="pt" font-size="${f}" text-anchor="${a || 'start'}" x="${sx + x}" y="${sy + y}"${bold ? ' font-weight="bold"' : ''}>${esc(t)}</text>`;
+  const TC = (lines, cx, cy, f, wmm) => {
+    const ls = [].concat(lines).flatMap(t => wrap(t, wmm * 10, f * 10)), lh = f * 1.2, y0 = cy - (ls.length - 1) * lh / 2 + f * 0.33;
+    return `<text class="pt" font-size="${f}" text-anchor="middle" x="${sx + cx}" y="${sy + y0}">` + ls.map((l, i) => `<tspan x="${sx + cx}" dy="${i ? lh : 0}">${esc(l)}</tspan>`).join('') + '</text>';
+  };
+  s += L(0, 0, FW, 0, 'pk');
+  for (let r = 5; r <= 50; r += 5) s += L(0, r, 65, r);
+  [17, 40, 55, 65].forEach(x => s += L(x, 0, x, 55, x === 65 ? 'pk' : 'pl'));
+  s += L(7, 0, 7, 20);
+  ['Изм.', 'Л.', '№ докум.', 'Подп.', 'Дата'].forEach((t, i) => {
+    const xs = [0, 7, 17, 40, 55, 65];
+    s += T(t, (xs[i] + xs[i + 1]) / 2, 23.2, 2.3, 'middle');
+  });
+  const rows = ['Разраб.', 'Пров.', 'Т. контр.', 'Реценз.', 'Н. контр.', 'Утв.'];
+  const people = [m.razrab, m.prov, m.tcontr, m.recenz, m.nkontr, m.utv];
+  rows.forEach((t, i) => {
+    const y = 28.5 + i * 5;
+    s += T(t, 1, y, 2.5) + T(people[i] || '', 18, y, 2.5);
+  });
+  s += L(65, 15, FW, 15) + L(135, 0, 135, 55) + L(65, 40, FW, 40) + L(65, 55, FW, 55, 'pl');
+  s += L(135, 20, FW, 20) + L(135, 35, FW, 35);
+  [140, 145, 150, 167].forEach(x => s += L(x, 15, x, 35));
+  s += L(155, 35, 155, 40);
+  s += T('Лит.', 142.5, 18.6, 2.3, 'middle') + T('Масса', 158.5, 18.6, 2.3, 'middle') + T('Масштаб', 176, 18.6, 2.3, 'middle');
+  const lit = Array.from(String(m.lit || '').replace(/\s+/g, '')).slice(0, 3);
+  lit.forEach((ch, i) => s += T(ch, lit.length === 1 ? 142.5 : 137.5 + i * 5, 28.5, 3.5, 'middle'));
+  s += T('Лист', 141, 38.6, 2.3, 'middle') + T('Листов', 166, 38.6, 2.3, 'middle');
+  s += T(m.sheet || '', 151, 38.6, 3.2, 'middle') + T(m.sheets || '', 180, 38.6, 3.2, 'middle');
+  s += TC(m.designation || '', 100, 8, 5, 66);
+  s += TC([m.name || '', m.doc || ''], 100, 27.5, 3.6, 66);
+  s += TC(m.org || '', 160, 47.5, 4.2, 46);
+  s += '</svg>';
+  return s;
+}
+
+/* ============================ ТАБЛИЦА ICOM ============================ */
+const ROLE = { I: 'Вход', C: 'Управление', O: 'Выход', M: 'Механизм' };
+function icomRows(d) {
+  return d.arrows.map(a => {
+    const from = [].concat(a.from), to = [].concat(a.to);
+    const role = to.includes('@') ? 'O' : a.role;
+    const f = from.includes('@') ? 'Граница' : from.join(', '), t = to.includes('@') ? 'Граница' : to.join(', ');
+    const external = from.includes('@') || to.includes('@');
+    return [a.code || '', a.full || a.label, ROLE[role] || role, f, t, external ? 'внешняя' : 'внутренняя'];
+  });
+}
+
+/* ============================ ИНТЕРФЕЙС ============================ */
+const $ = (s, r) => (r || document).querySelector(s);
+const STANDALONE = location.protocol === 'file:';
+let spec = JSON.parse(JSON.stringify(window.IDEF0_SPEC || DEFAULT_SPEC)), tab = 'A-0', fs = 14, codes = false, pmode = 'both';
+try { const saved = localStorage.getItem('idef0-spec'); if (saved) spec = JSON.parse(saved); } catch (e) {}
+
+function tabsList() {
+  return spec.diagrams.map(d => ({ id: d.id, label: d.id, sub: d.optional ? 'доп.' : (d.id === 'A-0' ? 'контекст' : 'уровень 1') }))
+    .concat([{ id: 'poster', label: 'Лист А4', sub: 'печать' }, { id: 'icom', label: 'Таблица ICOM' }, { id: 'spec', label: 'Спецификация' }]);
+}
+function renderTabs() {
+  $('#tabs').innerHTML = tabsList().map(t => `<button class="tab" role="tab" data-t="${esc(t.id)}" aria-selected="${t.id === tab}">${esc(t.label)}${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</button>`).join('');
+  $('#tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+}
+function toolbar(extra) {
+  return `<div class="bar">
+    <label>Шрифт <input type="range" id="fs" min="11" max="18" step="1" value="${fs}"> <span id="fsv">${fs}</span></label>
+    <label><input type="checkbox" id="codes" ${codes ? 'checked' : ''}> ICOM-коды в подписях</label>
+    ${extra || ''}<span class="toast" id="toast" role="status"></span></div>`;
+}
+function bindBar() {
+  const f = $('#fs'); if (f) f.oninput = () => { fs = +f.value; render(true); };
+  const c = $('#codes'); if (c) c.onchange = () => { codes = c.checked; render(true); };
+}
+function toast(t) { const e = $('#toast'); if (e) e.textContent = t; }
+function copyText(text, ok) {
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(ok); } catch (e) { toast('Не удалось скопировать'); } ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast(ok), fallback); else fallback();
+}
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+function toPNG(svgText, wpx, hpx, name) {
+  const img = new Image();
+  img.onload = () => { const c = document.createElement('canvas'); c.width = wpx; c.height = hpx; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, wpx, hpx); x.drawImage(img, 0, 0, wpx, hpx); c.toBlob(b => saveBlob(b, name)); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+}
+const legend = `<div class="side"><h3>Как читать</h3><ul>
+  <li>Слева входы, сверху управление, справа выходы, снизу механизмы.</li>
+  <li>Блоки идут «лесенкой», номер блока в правом нижнем углу.</li>
+  <li>Подписи на русском, имена сущностей остаются латиницей.</li></ul></div>`;
+
+function render(keepFocus) {
+  renderTabs();
+  const v = $('#view');
+  if (tab === 'spec') return renderSpec(v);
+  if (tab === 'icom') return renderIcom(v);
+  if (tab === 'poster') {
+    const sp = pmode === 'A0' ? Object.assign({}, spec, { meta: Object.assign({}, spec.meta, { posterDiagrams: ['A0'] }) }) : spec;
+    const svg = poster(sp, { fs, codes });
+    v.innerHTML = toolbar(
+      `<label>На листе <select id="pm"><option value="both"${pmode === 'both' ? ' selected' : ''}>A-0 и A0</option><option value="A0"${pmode === 'A0' ? ' selected' : ''}>только A0 (крупнее)</option></select></label>` +
+      `<button class="btn" id="cp">Копировать SVG</button>` +
+      (STANDALONE ? `<button class="btn" id="dl">Скачать SVG</button><button class="btn" id="dp">Скачать PNG</button><button class="btn" id="pr">Печать / PDF</button>` : '')) +
+      `<div class="note" style="margin:12px 0"><b>Лист А4 вертикальный.</b> Рамка: поле слева 20 мм, с остальных сторон 5 мм. Основная надпись внизу вдоль короткой стороны, 185×55 мм. Расположение граф сверьте с рисунком 3.1.2 вашей СТП.</div>
+       <div class="paper" id="posterPaper">${svg}</div>`;
+    bindBar();
+    $('#pm').onchange = e => { pmode = e.target.value; render(); };
+    $('#cp').onclick = () => copyText(svg, 'SVG скопирован. Вставьте в файл с расширением .svg');
+    if (STANDALONE) {
+      $('#dl').onclick = () => saveBlob(new Blob([svg], { type: 'image/svg+xml' }), 'idef0_poster.svg');
+      $('#dp').onclick = () => toPNG(svg, 2480, 3508, 'idef0_poster.png');
+      $('#pr').onclick = () => window.print();
+    }
+    return;
+  }
+  const d = spec.diagrams.find(x => x.id === tab) || spec.diagrams[0];
+  const b = build(d, { uid: 'v', fs, codes }), doc = svgDoc(b);
+  const n = d.arrows.length;
+  v.innerHTML = toolbar(
+    `<button class="btn" id="cp">Копировать SVG</button>` +
+    (STANDALONE ? `<button class="btn" id="dl">Скачать SVG</button><button class="btn" id="dp">Скачать PNG</button>` : '')) +
+    `<div class="grid two" style="margin-top:12px"><div class="sheet">${doc}</div>
+     <div class="side"><h3>${esc(d.title)}</h3><div class="note">Стрелок: <b>${n}</b>, блоков: <b>${d.boxes.length}</b>.${d.optional ? ' Уровень не входит в лист А4, его можно вынести в записку отдельным рисунком.' : ''}</div>${legend}</div></div>`;
+  bindBar();
+  $('#cp').onclick = () => copyText(doc, 'SVG скопирован. Вставьте в файл с расширением .svg');
+  if (STANDALONE) {
+    $('#dl').onclick = () => saveBlob(new Blob([doc], { type: 'image/svg+xml' }), 'idef0-' + d.id + '.svg');
+    $('#dp').onclick = () => toPNG(doc, b.W * 2, b.H * 2, 'idef0-' + d.id + '.png');
+  }
+}
+
+function renderIcom(v) {
+  v.innerHTML = `<div class="bar"><span>Таблица строится из спецификации. Внешние стрелки несут ICOM-коды диаграммы-родителя.</span><span class="toast" id="toast" role="status"></span></div>` +
+    spec.diagrams.map((d, k) => {
+      const rows = icomRows(d);
+      return `<h2>${esc(d.title)}</h2><div class="row" style="margin-bottom:6px"><button class="btn" data-k="${k}">Копировать для Word</button></div>
+      <div class="tbl"><table><thead><tr><th>Код</th><th>Название стрелки</th><th>Тип</th><th>Откуда</th><th>Куда</th><th>Связь</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td class="code">${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[5])}</td></tr>`).join('') + '</tbody></table></div>';
+    }).join('');
+  v.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
+    const d = spec.diagrams[+b.dataset.k];
+    copyText(['Код\tНазвание стрелки\tТип\tОткуда\tКуда\tСвязь'].concat(icomRows(d).map(r => r.join('\t'))).join('\n'), 'Таблица скопирована, вставьте в Word');
+  });
+}
+
+function renderSpec(v) {
+  v.innerHTML = `<div class="note" style="margin-bottom:12px">Правка спецификации применяется сразу. Сохраняется в этом браузере. Формат стрелки: <b>from</b> и <b>to</b> (идентификатор блока или <b>"@"</b> для границы), <b>role</b> (I, C, M), <b>label</b> для чертежа, <b>full</b> для таблицы.</div>
+  <textarea id="spec" spellcheck="false" aria-label="Спецификация в JSON"></textarea>
+  <div class="err" id="err"></div>
+  <div class="row"><label class="btn">Открыть JSON<input type="file" id="open" accept="application/json,.json" hidden></label><button class="btn" id="reset">Сбросить к исходной</button><button class="btn" id="cps">Копировать JSON</button><button class="btn" id="dls">Скачать JSON</button><span class="toast" id="toast" role="status"></span></div>`;
+  const ta = $('#spec'); ta.value = JSON.stringify(spec, null, 2);
+  ta.oninput = () => {
+    try {
+      const s = JSON.parse(ta.value);
+      if (!Array.isArray(s.diagrams)) throw new Error('нужен массив diagrams');
+      s.diagrams.forEach(d => build(d, { uid: 't' }));
+      spec = s; $('#err').textContent = '';
+      try { localStorage.setItem('idef0-spec', ta.value); } catch (e) {}
+      renderTabs();
+    } catch (e) { $('#err').textContent = 'Ошибка: ' + e.message; }
+  };
+  $('#reset').onclick = () => { spec = JSON.parse(JSON.stringify(DEFAULT_SPEC)); try { localStorage.removeItem('idef0-spec'); } catch (e) {} ta.value = JSON.stringify(spec, null, 2); $('#err').textContent = ''; renderTabs(); };
+  $('#cps').onclick = () => copyText(ta.value, 'JSON скопирован');
+  $('#dls').onclick = () => saveBlob(new Blob([ta.value], { type: 'application/json;charset=utf-8' }), 'idef0-spec.json');
+  $('#open').onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { ta.value = String(reader.result || ''); ta.oninput(); e.target.value = ''; };
+    reader.readAsText(file, 'utf-8');
+  };
+}
+
+render();
+</script>
+</body></html>

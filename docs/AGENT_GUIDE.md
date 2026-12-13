@@ -23,7 +23,8 @@ You **don't need to attach anything** — the agent reads the repo itself.
    depends on the agent:
    - **Devin** — ready-made skills: `/ingest-report` builds
      `content.json`, `/build-report` generates and checks the document,
-     `/check-stp` runs the compliance review.
+     `/check-stp` runs the compliance review, `/idef0-export` builds
+     IDEF0 diagrams from a JSON specification.
    - **Other agents** — `AGENTS.md` in the root is picked up
      automatically by most of them; if not, say "read AGENTS.md and
      .devin/rules/stp-bguir.md, then proceed".

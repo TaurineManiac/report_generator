@@ -40,6 +40,11 @@ hand — only via `generate.py`.
   filling the JSON.
 - `figures[].path` and appendix file paths are relative to the
   content.json directory (i.e. `assets/fig_1.png`).
+- For IDEF0 diagrams, do not draw them manually: adapt
+  `templates/idef0_spec.example.json`, validate with
+  `python scripts/idef0_export.py --spec <spec.json> --validate-only`, then
+  export PNG/SVG with `--out-dir`. Use diagram PNGs as ordinary figures;
+  `--poster` output is a separate A4 graphical sheet.
 - After content.json edits — regenerate; never edit the .docx manually.
 - The report content is Russian-language; `doc_type` enum values
   (ДП, ДР, КП, курсовая, лабораторная, реферат) are in Russian.
@@ -78,4 +83,9 @@ input/ → intermediate/content.json → generate.py → output/report.docx
   полный стандарт — `stp/STP_BGUIR_01-2024.md`. Читай их перед заполнением JSON.
 - Пути к рисункам (`figures[].path`) и файлам приложений — относительно
   каталога, где лежит content.json (т.е. `assets/fig_1.png`).
+- IDEF0-диаграммы не рисуются вручную: адаптируй
+  `templates/idef0_spec.example.json`, проверь
+  `python scripts/idef0_export.py --spec <spec.json> --validate-only`, затем
+  выгрузи PNG/SVG через `--out-dir`. PNG диаграмм вставляются как обычные
+  рисунки; результат `--poster` — отдельный графический лист А4.
 - После правок content.json — перегенерируй документ, не правь .docx руками.

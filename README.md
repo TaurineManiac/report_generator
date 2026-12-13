@@ -100,6 +100,50 @@ Or the `/build-report` skill — it runs the generation and checks the result.
 The `/check-stp` skill — compliance review of the finished `.docx`
 against the STP checklist.
 
+## IDEF0 diagrams
+
+An optional toolchain for IDEF0 functional models (it does not change the
+main `generate.py` pipeline):
+
+- `tools/idef0_generator.html` — an interactive browser editor; the
+  "Спецификация" tab opens, edits and downloads the JSON specification;
+- `templates/idef0_spec.example.json` — a complete example specification
+  that can be copied and adapted to your domain;
+  `templates/idef0-spec-schema.json` — a JSON Schema for editors with
+  completion support;
+- `scripts/idef0_export.py` — specification validation plus SVG/PNG, A4
+  sheet and ICOM table export through headless Chrome/Edge. A non-standard
+  browser location can be passed with `--chrome` or `IDEF0_CHROME`.
+
+Typical run:
+
+```bash
+python scripts/idef0_export.py --spec intermediate/idef0_spec.json --validate-only
+python scripts/idef0_export.py --spec intermediate/idef0_spec.json --out-dir intermediate/assets/idef0 --poster
+```
+
+The diagram PNGs are inserted into the report as ordinary figures through
+`figures` in `content.json` (for example, `assets/idef0/idef0_A0.png`).
+The `*_poster.svg/png` files are a separate A4 graphical sheet with a frame
+and title block, not a regular report figure. Arrow tables are written to
+`*_icom.json`; add a table number and title before putting them into
+`content.json`. `*_manifest.json` contains the names and dimensions of all
+exported files; PNG files receive 300 dpi metadata (configurable with `--dpi`).
+
+The exporter checks duplicate codes, unknown blocks, branching rules and
+whether the external arrows of a decomposition match the interface of the
+parent box. Do not ignore validation errors: they mean the model violates
+IDEF0 or cannot be rendered. Editor limitation: an internal arrow has one
+source and one target; branching is supported for external inputs, controls
+and mechanisms, while merging is supported for external outputs. On dense
+diagrams, labels can be adjusted with `ldx`/`ldy`, width-limited with `lw`,
+moved to another side with `lside` or lowered with `lbelow`.
+
+Useful options: `--diagrams A-0,A0` — export only selected diagrams,
+`--no-png` — SVG only, `--codes` — show ICOM codes in arrow labels,
+`--font "Times New Roman"` — use another font, `--scale 3` — denser PNG
+output. In Devin, the same workflow is available as the `/idef0-export` skill.
+
 ## Templates
 
 - `templates/title_page.docx` — title page; text tokens

@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://bsuir.local/schemas/idef0-spec-schema.json",
+  "title": "IDEF0Spec",
+  "description": "JSON-спецификация IDEF0 для tools/idef0_generator.html и scripts/idef0_export.py",
+  "type": "object",
+  "required": ["diagrams"],
+  "properties": {
+    "meta": {
+      "type": "object",
+      "description": "Данные основной надписи листа А4",
+      "properties": {
+        "name": {"type": "string"},
+        "doc": {"type": "string"},
+        "designation": {"type": "string"},
+        "lit": {"type": "string"},
+        "org": {"type": "string"},
+        "razrab": {"type": "string"},
+        "prov": {"type": "string"},
+        "tcontr": {"type": "string"},
+        "recenz": {"type": "string"},
+        "nkontr": {"type": "string"},
+        "utv": {"type": "string"},
+        "sheet": {"type": "string"},
+        "sheets": {"type": "string"},
+        "posterDiagrams": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "id диаграмм, которые размещаются на листе А4"
+        }
+      }
+    },
+    "diagrams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/definitions/diagram"}
+    }
+  },
+  "definitions": {
+    "endpoint": {
+      "description": "id блока, '@' для границы или массив таких значений",
+      "anyOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        }
+      ]
+    },
+    "box": {
+      "type": "object",
+      "required": ["id", "label"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "label": {"type": "string", "minLength": 1}
+      }
+    },
+    "arrow": {
+      "type": "object",
+      "required": ["code", "from", "to", "label"],
+      "properties": {
+        "code": {"type": "string", "minLength": 1, "description": "ICOM-код, например I1, C2, M3, O1, F5"},
+        "role": {"type": "string", "enum": ["I", "C", "M", "O"], "description": "I вход, C управление, M механизм, O выход"},
+        "from": {"$ref": "#/definitions/endpoint"},
+        "to": {"$ref": "#/definitions/endpoint"},
+        "label": {"type": "string", "minLength": 1, "description": "Краткая подпись на чертеже"},
+        "full": {"type": "string", "description": "Полное название для таблицы ICOM"},
+        "ldx": {"type": "number", "description": "Ручной сдвиг подписи по X в единицах чертежа"},
+        "ldy": {"type": "number", "description": "Ручной сдвиг подписи по Y в единицах чертежа"},
+        "lw": {"type": "number", "description": "Ширина области переноса подписи"},
+        "lside": {"type": "string", "enum": ["l", "r"], "description": "Сторона размещения подписи внутренней входной стрелки"},
+        "lbelow": {"type": "boolean", "description": "Разместить подпись внешней входной стрелки под линией"},
+        "legend": {"type": "string", "description": "Текст легенды при режиме stubs"}
+      }
+    },
+    "diagram": {
+      "type": "object",
+      "required": ["id", "title", "boxes", "arrows"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "description": "Идентификатор диаграммы: A-0, A0, A4 и т.д."},
+        "node": {"type": "string", "description": "Декомпозируемый блок; обычно совпадает с id без знака '-'",
+          "minLength": 1},
+        "optional": {"type": "boolean"},
+        "title": {"type": "string", "minLength": 1},
+        "boxes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/definitions/box"}
+        },
+        "arrows": {
+          "type": "array",
+          "items": {"$ref": "#/definitions/arrow"}
+        }
+      }
+    }
+  }
+}

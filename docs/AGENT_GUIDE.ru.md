@@ -22,7 +22,8 @@ Devin Desktop, Claude Code, Windsurf, Cursor, Codex и т.п.
 3. Попроси агента: «собери отчёт по AGENTS.md». Дальше зависит от агента:
    - **Devin** — есть готовые скиллы: `/ingest-report` соберёт
      `content.json`, `/build-report` сгенерирует и проверит документ,
-     `/check-stp` прогонит нормоконтроль.
+     `/check-stp` прогонит нормоконтроль, `/idef0-export` построит
+     IDEF0-диаграммы из JSON-спецификации.
    - **Другие агенты** — `AGENTS.md` в корне читается большинством из них
      автоматически; если нет — скажи «прочитай AGENTS.md и
      .devin/rules/stp-bguir.md, затем сделай».
